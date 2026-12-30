@@ -6217,9 +6217,10 @@ function cwModel(w,skin=0,low=false){
  return {group,flash,front:src.front,back:src.back,optic:src.optic,move(kick,dip,rp=0){
     bolt.position.z=kick*(w.slot===1?.044:.025)
     if(!mag)return
-    if(rp>0&&rp<.32){const q=rp/.32;mag.position.set(.14*q*q,src.magY-.5*q*q,src.mz+.08*q);mag.rotation.set(q*11,q*5,q*8)}
-    else if(rp>=.32&&rp<.62){const q=(rp-.32)/.3,e=1-(1-q)**3;mag.position.set(.14*(1-e),src.magY-.5*(1-e),src.mz+.08*(1-e));mag.rotation.set((1-e)*11,(1-e)*5,(1-e)*8)}
-    else{mag.position.set(0,src.magY,src.mz);mag.rotation.set(0,0,0)}
+    mag.rotation.set(0,0,0)
+    if(rp>0&&rp<.45){const q=rp/.45,e=q*q*(3-2*q);mag.position.set(0,src.magY-.42*e,src.mz)}
+    else if(rp>=.45&&rp<1){const q=Math.min(1,(rp-.45)/.45),e=1-(1-q)**3;mag.position.set(0,src.magY-.42*(1-e),src.mz)}
+    else mag.position.set(0,src.magY,src.mz)
  },dispose(){flash.geometry.dispose();flash.material.dispose()}}
 }
 
@@ -7748,6 +7749,16 @@ function cwView(profile){
  }
  const arm=new Ke(new ya(.054,.081,.39,16),new aa({color:cwPlateColor(profile),metalness:.35}))
  arm.rotation.x=-1.03;arm.position.set(.027,-.226,.166);glove.add(arm)
+ const casingGeo=new ya(.011,.013,.032,6),casingMat=new aa({color:0xd9a441,metalness:.85,roughness:.3}),casings=[]
+ function spawnCasing(){
+  if(w.melee||w.group===6||w.group===7)return
+  let c=casings.find(c=>!c.visible)
+  if(!c){if(casings.length>=14)return;c=new Ke(casingGeo,casingMat);scene.add(c);casings.push(c)}
+  c.position.copy(obj.position.clone().set(.055,.025,-.09).applyQuaternion(obj.quaternion).add(obj.position))
+  c.rotation.set(Math.random()*6.283,Math.random()*6.283,Math.random()*6.283)
+  c.userData={age:0,vel:[.85+Math.random()*.55,1.05+Math.random()*.45,.3+Math.random()*.3],spin:[(Math.random()-.5)*22,(Math.random()-.5)*22,(Math.random()-.5)*22]}
+  c.visible=true
+ }
  let kick=0,swing=0,walk=0,relDur=0,relPrev=0,prevRp=0
  return {
    preview(){
@@ -7767,19 +7778,20 @@ function cwView(profile){
      const sway=Math.hypot(p.f,p.r)*.007*(1-aim),dip=Math.sin(Math.PI*Math.min(1,p.reload/(w.reload||1)))
    let rp=0
    if(p.reload>0){if(!relDur||p.reload>relPrev)relDur=p.reload;relPrev=p.reload;rp=Math.min(1,1-p.reload/relDur)}else{relDur=0;relPrev=0}
-   const env=rp>0&&rp<1?Math.sin(Math.PI*rp):0,cx=env*Math.sin(rp*53)*.06,cy=env*Math.sin(rp*67+1)*.045,cz=env*Math.sin(rp*71+2)*.09
    if(rp>0&&prevRp<=0)Bn("click",profile.volume||0)
-   if(prevRp>0&&prevRp<.62&&rp>=.62){kick=Math.max(kick,.6);Bn("click",profile.volume||0)}
+   if(prevRp>0&&prevRp<.82&&rp>=.82){kick=Math.max(kick,.35);Bn("click",profile.volume||0)}
    prevRp=rp
-     obj.position.set((w.melee?.285:w.slot===1?.216:.238)*(1-aim)-arc*.39+sway*Math.cos(walk)+cx*.4,
-       (w.melee?-.215:-.211)+aim*(model.optic?.099:w.slot===1?.143:w.scoped?.012:.124)-dip*.138+sway*Math.sin(walk*2)+arc*.068+cy*.4,
+     obj.position.set((w.melee?.285:w.slot===1?.216:.238)*(1-aim)-arc*.39+sway*Math.cos(walk),
+       (w.melee?-.215:-.211)+aim*(model.optic?.099:w.slot===1?.143:w.scoped?.012:.124)-dip*.138+sway*Math.sin(walk*2)+arc*.068,
        (w.melee?-.57:w.slot===1?-.46:-.52)+kick*.041-arc*.13)
-     obj.rotation.set(.12*(1-aim)+kick*.112-dip*.49-(w.melee?.62+arc*.94:0)+cx,(w.melee?.205:.289)*(1-aim)+arc*.54+cy,(w.melee?-.37+arc*1.22:-.08)*(1-aim)-dip*.54+cz)
+     obj.rotation.set(.12*(1-aim)+kick*.112-dip*.49-(w.melee?.62+arc*.94:0),(w.melee?.205:.289)*(1-aim)+arc*.54,(w.melee?-.37+arc*1.22:-.08)*(1-aim)-dip*.54)
      glove.position.copy(obj.position);glove.quaternion.copy(obj.quaternion)
+     if(fire)spawnCasing()
+     for(const c of casings){if(!c.visible)continue;const u=c.userData;u.age+=dt;u.vel[1]-=9.8*dt;c.position.x+=u.vel[0]*dt;c.position.y+=u.vel[1]*dt;c.position.z+=u.vel[2]*dt;c.rotation.x+=u.spin[0]*dt;c.rotation.y+=u.spin[1]*dt;c.rotation.z+=u.spin[2]*dt;if(u.age>1.6||c.position.y<-.7)c.visible=false}
      model.move?.(kick,dip,rp);model.flash.visible=!w.melee&&kick>.28
      renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true
    },
-   dispose(){model.dispose();glove.traverse(o=>{o.material?.dispose();o.geometry?.dispose()})}
+   dispose(){model.dispose();casingGeo.dispose();casingMat.dispose();glove.traverse(o=>{o.material?.dispose();o.geometry?.dispose()})}
  }
 }
 function cwRemote(root,weapon){
